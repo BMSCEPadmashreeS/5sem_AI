@@ -1,0 +1,59 @@
+# Knowledge Base using Propositional Logic and Resolution
+
+# Step 1: Initialize Knowledge Base
+KB = [
+    {"~A", "N"}, # A -> N
+    {"~E", "~N", "F"}, # (E AND N) -> F
+    {"~F", "L"}, # F -> L
+    {"A"}, # Anil is alive
+    {"E"} # Anil eats peanuts
+]
+
+# Step 2: Negate the query
+KB.append({"~L"})
+
+# Step 3: Resolution function
+def resolution(ci, cj):
+    resolvents = []
+
+    for literal in ci:
+        if literal.startswith("~"):
+            opposite = literal[1:]
+        else:
+            opposite = "~" + literal
+
+        if opposite in cj:
+            new_clause = (ci - {literal}) | (cj - {opposite})
+            resolvents.append(new_clause)
+
+    return resolvents
+
+
+# Step 4: Apply Resolution
+def prove_query(KB):
+    while True:
+        new_clauses = []
+
+        for i in range(len(KB)):
+            for j in range(i + 1, len(KB)):
+                resolvents = resolution(KB[i], KB[j])
+
+                for clause in resolvents:
+                    if len(clause) == 0:
+                        return True
+
+                    if clause not in KB and clause not in new_clauses:
+                        new_clauses.append(clause)
+
+        if not new_clauses:
+            return False
+
+        KB.extend(new_clauses)
+
+
+# Step 5: Display result
+if prove_query(KB):
+    print("Empty Clause obtained.")
+    print("John likes peanuts is PROVED.")
+else:
+    print("Query cannot be proved.")
