@@ -1,0 +1,75 @@
+# Knowledge Base using First Order Logic and Forward Chaining
+
+# Step 1: Initialize Knowledge Base
+KB = {
+    ("Owns", "A", "T1"),
+    ("Missile", "T1"),
+    ("American", "Robert"),
+    ("Enemy", "A", "America")
+}
+
+# Step 2: Define Forward Chaining
+def forward_chaining(KB):
+
+    # Rule 1: Missile(x) -> Weapon(x)
+    for fact in list(KB):
+        if fact[0] == "Missile":
+            KB.add(("Weapon", fact[1]))
+
+    # Rule 2: Missile(x) AND Owns(A,x)
+    # -> Sells(Robert,x,A)
+    for fact in list(KB):
+        if fact[0] == "Missile":
+            x = fact[1]
+
+            if ("Owns", "A", x) in KB:
+                KB.add(("Sells", "Robert", x, "A"))
+
+    # Rule 3: Enemy(x,America) -> Hostile(x)
+    for fact in list(KB):
+        if fact[0] == "Enemy" and fact[2] == "America":
+            KB.add(("Hostile", fact[1]))
+
+    # Rule 4: Crime Rule
+    # American(p) AND Weapon(q)
+    # AND Sells(p,q,r) AND Hostile(r)
+    # -> Criminal(p)
+
+    for fact in list(KB):
+        if fact[0] == "American":
+            p = fact[1]
+
+            for weapon in list(KB):
+                if weapon[0] == "Weapon":
+                    q = weapon[1]
+
+                    for sale in list(KB):
+                        if sale[0] == "Sells":
+                            if sale[1] == p and sale[2] == q:
+                                r = sale[3]
+
+                                if ("Hostile", r) in KB:
+                                    KB.add(("Criminal", p))
+
+    return KB
+
+
+# Step 3: Apply Forward Chaining
+KB = forward_chaining(KB)
+
+# Step 4: Display Knowledge Base
+print("Knowledge Base after Forward Chaining:")
+
+for fact in sorted(KB):
+    print(fact)
+
+# Step 5: Check the Query
+query = ("Criminal", "Robert")
+
+print("\nQuery: Robert is a Criminal")
+
+if query in KB:
+    print("Robert is a Criminal.")
+    print("Query is PROVED.")
+else:
+    print("Query cannot be proved.")
