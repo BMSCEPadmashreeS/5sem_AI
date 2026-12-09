@@ -1,0 +1,342 @@
+
+# FOL TO CNF CONVERSION WITH STEP-BY-STEP OUTPUT
+
+def V(name):
+    return ("var", name)
+
+
+def P(name, *args):
+    return ("pred", name, args)
+
+
+# ---------- Display Function ----------
+
+def display(expr):
+    if not isinstance(expr, tuple):
+        return str(expr)
+
+    op = expr[0]
+
+    if op == "var":
+        return expr[1]
+
+    if op == "const":
+        return expr[1]
+
+    if op == "func":
+        return expr[1] + "(" + ", ".join(
+            display(x) for x in expr[2]
+        ) + ")"
+
+    if op == "pred":
+        return expr[1] + "(" + ", ".join(
+            display(x) for x in expr[2]
+        ) + ")"
+
+    if op == "not":
+        return "NOT (" + display(expr[1]) + ")"
+
+    if op in ("and", "or"):
+        symbol = " AND " if op == "and" else " OR "
+        return "(" + symbol.join(
+            display(x) for x in expr[1:]
+        ) + ")"
+
+    if op == "implies":
+        return "(" + display(expr[1]) + " -> " + display(expr[2]) + ")"
+
+    if op == "iff":
+        return "(" + display(expr[1]) + " <-> " + display(expr[2]) + ")"
+
+    if op in ("forall", "exists"):
+        symbol = "FORALL" if op == "forall" else "EXISTS"
+        return symbol + " " + expr[1] + " (" + display(expr[2]) + ")"
+
+    return str(expr)
+
+
+def show(title, expr):
+    print("\n" + title)
+    print(display(expr))
+
+
+# ---------- Step 1: Eliminate Implications ----------
+
+def eliminate_implications(expr):
+    if not isinstance(expr, tuple):
+        return expr
+
+    op = expr[0]
+
+    if op == "implies":
+        a = eliminate_implications(expr[1])
+        b = eliminate_implications(expr[2])
+        return ("or", ("not", a), b)
+
+    if op == "iff":
+        a = eliminate_implications(expr[1])
+        b = eliminate_implications(expr[2])
+        return (
+            "and",
+            ("or", ("not", a), b),
+            ("or", ("not", b), a)
+        )
+
+    return tuple(
+        [op] + [
+            eliminate_implications(x)
+            if isinstance(x, tuple) else x
+            for x in expr[1:]
+        ]
+    )
+
+
+# ---------- Step 2: Move Negations Inward ----------
+
+def move_negations(expr, neg=False):
+    if not isinstance(expr, tuple):
+        return ("not", expr) if neg else expr
+
+    op = expr[0]
+
+    if op == "not":
+        return move_negations(expr[1], not neg)
+
+    if op in ("and", "or"):
+        if neg:
+            op = "or" if op == "and" else "and"
+
+        return tuple(
+            [op] + [
+                move_negations(x, neg) for x in expr[1:]
+            ]
+        )
+
+    if op in ("forall", "exists"):
+        if neg:
+            op = "exists" if op == "forall" else "forall"
+
+        return (op, expr[1], move_negations(expr[2], neg))
+
+    return ("not", expr) if neg else expr
+
+
+# ---------- Step 3: Standardize Variables ----------
+
+def standardize_variables(expr):
+    count = [0]
+
+    def rename(node, env):
+        if not isinstance(node, tuple):
+            return node
+
+        op = node[0]
+
+        if op in ("forall", "exists"):
+            count[0] += 1
+            old = node[1]
+            new = old + "_" + str(count[0])
+
+            new_env = env.copy()
+            new_env[old] = new
+
+            return (op, new, rename(node[2], new_env))
+
+        if op == "var":
+            return ("var", env.get(node[1], node[1]))
+
+        if op == "pred":
+            return ("pred", node[1],
+                    tuple(rename(x, env) for x in node[2]))
+
+        if op == "func":
+            return ("func", node[1],
+                    tuple(rename(x, env) for x in node[2]))
+
+        if op == "const":
+            return node
+
+        return tuple(rename(x, env) for x in node)
+
+    return rename(expr, {})
+
+
+# ---------- Substitution Function ----------
+
+def substitute(expr, variable, replacement):
+    if not isinstance(expr, tuple):
+        return expr
+
+    if expr[0] == "var":
+        return replacement if expr[1] == variable else expr
+
+    if expr[0] in ("forall", "exists"):
+        if expr[1] == variable:
+            return expr
+        return (expr[0], expr[1],
+                substitute(expr[2], variable, replacement))
+
+    if expr[0] in ("pred", "func"):
+        return (expr[0], expr[1],
+                tuple(substitute(x, variable, replacement)
+                      for x in expr[2]))
+
+    return tuple(substitute(x, variable, replacement)
+                 for x in expr[1:])
+
+
+# ---------- Step 4: Skolemization ----------
+
+def skolemize(expr):
+    count = [0]
+
+    def process(node, universals):
+        if not isinstance(node, tuple):
+            return node
+
+        op = node[0]
+
+        if op == "forall":
+            return process(node[2], universals + [node[1]])
+
+        if op == "exists":
+            count[0] += 1
+            name = "sk" + str(count[0])
+
+            if universals:
+                replacement = (
+                    "func", name,
+                    tuple(V(x) for x in universals)
+                )
+            else:
+                replacement = ("const", name)
+
+            new_expr = substitute(node[2], node[1], replacement)
+            return process(new_expr, universals)
+
+        if op in ("pred", "func"):
+            return (op, node[1],
+                    tuple(process(x, universals) for x in node[2]))
+
+        return tuple(
+            [op] + [
+                process(x, universals) for x in node[1:]
+            ]
+        )
+
+    return process(expr, [])
+
+
+# ---------- Step 5: Remove Universal Quantifiers ----------
+
+def remove_universal(expr):
+    if not isinstance(expr, tuple):
+        return expr
+
+    if expr[0] == "forall":
+        return remove_universal(expr[2])
+
+    return tuple(
+        [expr[0]] + [
+            remove_universal(x) for x in expr[1:]
+        ]
+    )
+
+
+# ---------- Step 6: Distribute OR over AND ----------
+
+def distribute(a, b):
+    if isinstance(a, tuple) and a[0] == "and":
+        return ("and", *[
+            distribute(x, b) for x in a[1:]
+        ])
+
+    if isinstance(b, tuple) and b[0] == "and":
+        return ("and", *[
+            distribute(a, x) for x in b[1:]
+        ])
+
+    return ("or", a, b)
+
+
+def convert_distribution(expr):
+    if not isinstance(expr, tuple):
+        return expr
+
+    op = expr[0]
+
+    if op == "and":
+        return ("and", *[
+            convert_distribution(x) for x in expr[1:]
+        ])
+
+    if op == "or":
+        parts = [
+            convert_distribution(x) for x in expr[1:]
+        ]
+
+        result = parts[0]
+
+        for part in parts[1:]:
+            result = distribute(result, part)
+
+        return result
+
+    return expr
+
+
+# ---------- Complete FOL to CNF Function ----------
+
+def convert_to_cnf(expression):
+
+    show("Original FOL Expression:", expression)
+
+    expression = eliminate_implications(expression)
+    show("Step 1: After Eliminating Implications:", expression)
+
+    expression = move_negations(expression)
+    show("Step 2: After Moving Negations Inward:", expression)
+
+    expression = standardize_variables(expression)
+    show("Step 3: After Standardizing Variables:", expression)
+
+    expression = skolemize(expression)
+    show("Step 4: After Skolemization:", expression)
+
+    expression = remove_universal(expression)
+    show("Step 5: After Removing Universal Quantifiers:", expression)
+
+    expression = convert_distribution(expression)
+    show("Step 6: After Distributing OR over AND:", expression)
+
+    print("\nFinal CNF Clauses:")
+
+    clauses = expression[1:] if (
+        isinstance(expression, tuple) and expression[0] == "and"
+    ) else [expression]
+
+    for i, clause in enumerate(clauses, 1):
+        print("C" + str(i) + ":", display(clause))
+
+    return expression
+
+
+# ---------- Example FOL Expression ----------
+
+expression = (
+    "forall", "x",
+    (
+        "implies",
+        P("Human", V("x")),
+        (
+            "exists", "y",
+            (
+                "and",
+                P("Loves", V("x"), V("y")),
+                P("Food", V("y"))
+            )
+        )
+    )
+)
+
+result = convert_to_cnf(expression)
