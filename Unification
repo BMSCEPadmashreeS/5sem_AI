@@ -1,41 +1,67 @@
 
-def unify(x, y, substitution=None):
+def unify(x, y, substitution=None, level=0):
 
     if substitution is None:
         substitution = {}
 
+    indent = "    " * level
+
+    print(indent + "Unifying:", x, "and", y)
+
+    # If both values are equal
     if x == y:
+        print(indent + "Both values are equal. No substitution needed.")
         return substitution
 
+    # If x is a variable
     if isinstance(x, str) and x.islower():
+        print(indent + x, "is a variable.")
         substitution[x] = y
+        print(indent + "Substitution:", x, "=", y)
         return substitution
 
+    # If y is a variable
     if isinstance(y, str) and y.islower():
+        print(indent + y, "is a variable.")
         substitution[y] = x
+        print(indent + "Substitution:", y, "=", x)
         return substitution
 
+    # If both are tuples
     if isinstance(x, tuple) and isinstance(y, tuple):
 
         if len(x) != len(y):
+            print(indent + "Tuple lengths are different. Unification failed.")
             return None
 
+        print(indent + "Both are tuples. Comparing elements:")
+
         for a, b in zip(x, y):
-            substitution = unify(a, b, substitution)
+
+            substitution = unify(a, b, substitution, level + 1)
 
             if substitution is None:
                 return None
 
         return substitution
 
+    print(indent + "Unification failed.")
     return None
 
 
-# Main program
+# Main Program
+
 x = ("P", "x", "John")
 y = ("P", "Mary", "John")
 
+print("Expression 1:", x)
+print("Expression 2:", y)
+
+print("\nStarting Unification:\n")
+
 result = unify(x, y)
+
+print("\n========== FINAL RESULT ==========")
 
 if result is not None:
     print("Unification Successful")
