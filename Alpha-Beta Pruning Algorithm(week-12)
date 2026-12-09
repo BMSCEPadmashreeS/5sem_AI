@@ -1,58 +1,83 @@
-# Alpha-Beta Pruning Algorithm
 
-def alpha_beta(node, depth, alpha, beta, maximizing):
+def alpha_beta(node, alpha, beta, is_max, depth=0):
 
-    # Leaf node
-    if depth == 0:
+    indent = "    " * depth
+
+    # Check leaf node
+    if isinstance(node, int):
+        print(indent + "Leaf node:", node)
         return node
 
-    if maximizing:
-        best = float('-inf')
+    if is_max:
+        print(indent + "MAX node entered")
+        value = float('-inf')
+        print(indent + "Initial value = -Infinity")
 
-        for child in node:
-            value = alpha_beta(child, depth - 1,
-                               alpha, beta, False)
+        for i, child in enumerate(node):
 
-            best = max(best, value)
-            alpha = max(alpha, best)
+            print(indent + "\nExploring child:", i + 1)
 
-            # Beta cutoff
-            if beta <= alpha:
+            score = alpha_beta(child, alpha, beta, False, depth + 1)
+
+            print(indent + "Returned score:", score)
+
+            value = max(value, score)
+            print(indent + "Updated MAX value:", value)
+
+            alpha = max(alpha, value)
+            print(indent + "Updated Alpha:", alpha)
+
+            if alpha >= beta:
+                print(indent + "Alpha >= Beta")
+                print(indent + "Pruning remaining children:", node[i + 1:])
                 break
 
-        return best
+        print(indent + "MAX node returns:", value)
+        return value
 
     else:
-        best = float('inf')
+        print(indent + "MIN node entered")
+        value = float('inf')
+        print(indent + "Initial value = +Infinity")
 
-        for child in node:
-            value = alpha_beta(child, depth - 1,
-                               alpha, beta, True)
+        for i, child in enumerate(node):
 
-            best = min(best, value)
-            beta = min(beta, best)
+            print(indent + "\nExploring child:", i + 1)
 
-            # Alpha cutoff
-            if beta <= alpha:
+            score = alpha_beta(child, alpha, beta, True, depth + 1)
+
+            print(indent + "Returned score:", score)
+
+            value = min(value, score)
+            print(indent + "Updated MIN value:", value)
+
+            beta = min(beta, value)
+            print(indent + "Updated Beta:", beta)
+
+            if alpha >= beta:
+                print(indent + "Alpha >= Beta")
+                print(indent + "Pruning remaining children:", node[i + 1:])
                 break
 
-        return best
+        print(indent + "MIN node returns:", value)
+        return value
 
 
-# Game tree
+# Main Program
 tree = [
-    [
-        [3, 5],
-        [6, 9]
-    ],
-    [
-        [1, 2],
-        [0, -1]
-    ]
+    [3, 5],
+    [2, 9]
 ]
 
-# Apply Alpha-Beta Pruning
-result = alpha_beta(tree, 3, float('-inf'),
-                    float('inf'), True)
+print("Starting Alpha-Beta Pruning")
+print("Initial Alpha = -Infinity")
+print("Initial Beta = +Infinity\n")
 
-print("Optimal value of root node:", result)
+result = alpha_beta(
+    tree,
+    float('-inf'),
+    float('inf'),
+    True
+)
+
+print("\nFinal Optimal Value:", result)
